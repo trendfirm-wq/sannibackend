@@ -29,7 +29,7 @@ const trackSchema = new mongoose.Schema({
       'zainab',
       'farouk',
       'prayer',
-      'dua'
+      'dua',
       'jalsa'
     ],
     required: true,
