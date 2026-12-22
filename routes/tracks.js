@@ -478,10 +478,11 @@ router.get('/all', async (req, res) => {
             'name'
           )
           .sort({
-            uploaded_at: -1,
-          })
-          .skip(skip)
-          .limit(limit),
+  uploaded_at: -1,
+  _id: -1,
+})
+.skip(skip)
+.limit(limit)
 
         Track.countDocuments(),
       ]);
