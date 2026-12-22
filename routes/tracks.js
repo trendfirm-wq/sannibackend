@@ -217,12 +217,16 @@ router.get('/jalsa', async (req, res) => {
 // ===============================
 // JALSA SONGS: DEDICATED UPLOAD
 // ===============================
-router.post('/jalsa/upload', upload.fields([
+router.post('/jalsa/upload', auth, upload.fields([
   { name: 'audio', maxCount: 1 },
   { name: 'video', maxCount: 1 },
   { name: 'cover', maxCount: 1 }
 ]), async (req, res) => {
   try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Admin only' });
+    }
+
     const { title, artist_name, is_premium, featured } = req.body;
 
     if (!title || !artist_name || (!req.files.audio && !req.files.video)) {
