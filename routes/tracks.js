@@ -198,6 +198,152 @@ if (tokens.length > 0) {
   }
 });
 
+// ===============================
+// JALSA SONGS: FETCH
+// ===============================
+router.get('/jalsa', async (req, res) => {
+  try {
+    const tracks = await Track.find({ category: 'jalsa' })
+      .populate('artist', 'name')
+      .sort({ createdAt: -1 });
+
+    res.json(tracks);
+  } catch (err) {
+    console.error('JALSA FETCH ERROR:', err);
+    res.status(500).json({ message: 'Failed to fetch Jalsa songs' });
+  }
+});
+
+// ===============================
+// JALSA SONGS: DEDICATED UPLOAD
+// ===============================
+router.post('/jalsa/upload', upload.fields([
+  { name: 'audio', maxCount: 1 },
+  { name: 'video', maxCount: 1 },
+  { name: 'cover', maxCount: 1 }
+]), async (req, res) => {
+  try {
+    const { title, artist_name, is_premium, featured } = req.body;
+
+    if (!title || !artist_name || (!req.files.audio && !req.files.video)) {
+      return res.status(400).json({
+        message: 'Title, artist name, and audio or video required.'
+      });
+    }
+
+    let artist = await Artist.findOne({ name: artist_name });
+
+    if (!artist) {
+      artist = new Artist({ name: artist_name });
+      await artist.save();
+    }
+
+    let fileUrl = '';
+    let finalType = 'audio';
+
+    if (req.files.video?.[0]) {
+      const videoUpload = await cloudinary.uploader.upload(
+        req.files.video[0].path,
+        {
+          resource_type: 'video',
+          folder: 'ahmadi-videos'
+        }
+      );
+
+      fileUrl = videoUpload.secure_url;
+      finalType = 'video';
+    } else if (req.files.audio?.[0]) {
+      const audioUpload = await cloudinary.uploader.upload(
+        req.files.audio[0].path,
+        {
+          resource_type: 'auto',
+          folder: 'ahmadi-music'
+        }
+      );
+
+      fileUrl = audioUpload.secure_url;
+    }
+
+    if (!fileUrl) {
+      return res.status(400).json({ message: 'Upload failed' });
+    }
+
+    let coverUrl = '';
+
+    if (req.files.cover?.[0]) {
+      const coverUpload = await cloudinary.uploader.upload(
+        req.files.cover[0].path,
+        { folder: 'ahmadi-covers' }
+      );
+
+      coverUrl = coverUpload.secure_url;
+    }
+
+    if (req.files.audio?.[0]) fs.unlinkSync(req.files.audio[0].path);
+    if (req.files.video?.[0]) fs.unlinkSync(req.files.video[0].path);
+    if (req.files.cover?.[0]) fs.unlinkSync(req.files.cover[0].path);
+
+    const track = new Track({
+      artist: artist._id,
+      title,
+      category: 'jalsa',
+      type: finalType,
+      file_path: finalType === 'audio' ? fileUrl : '',
+      video_url: finalType === 'video' ? fileUrl : '',
+      cover_image: coverUrl,
+      is_premium: finalType === 'video' ? true : is_premium === 'true',
+      featured: featured === 'true'
+    });
+
+    await track.save();
+
+    const usersWithTokens = await User.find({
+      expoPushToken: { $ne: null },
+      notifications_enabled: true,
+    }).select('_id expoPushToken');
+
+    const tokens = usersWithTokens.map(user => user.expoPushToken);
+
+    if (tokens.length > 0) {
+      const notificationTitle = finalType === 'video'
+        ? 'New Jalsa video'
+        : 'New Jalsa song';
+
+      const notificationData = {
+        type: finalType === 'video' ? 'video' : 'track',
+        trackId: track._id.toString(),
+      };
+
+      await sendPushNotification({
+        tokens,
+        title: notificationTitle,
+        body: `${title} is now available. Tap to listen.`,
+        data: notificationData,
+      });
+
+      await Notification.create({
+        title: notificationTitle,
+        body: `${title} is now available. Tap to listen.`,
+        type: finalType === 'video' ? 'video' : 'track',
+        data: notificationData,
+        recipients: usersWithTokens.map(user => ({
+          user: user._id,
+          read: false,
+        })),
+      });
+    }
+
+    res.status(201).json({
+      message: 'Jalsa track uploaded successfully!',
+      track
+    });
+
+  } catch (err) {
+    console.error('JALSA UPLOAD ERROR:', err);
+    res.status(500).json({ message: 'Jalsa upload failed' });
+  }
+});
+
 router.get('/stream/:id', auth, async (req, res) => {
   try {
     const track = await Track.findById(req.params.id);

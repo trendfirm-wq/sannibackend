@@ -30,6 +30,7 @@ const trackSchema = new mongoose.Schema({
       'farouk',
       'prayer',
       'dua'
+      'jalsa'
     ],
     required: true,
     index: true
