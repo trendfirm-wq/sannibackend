@@ -4,12 +4,14 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const dotenv = require('dotenv');
+dotenv.config();
+
 const auth = require('../middleware/auth');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const { OAuth2Client } = require('google-auth-library');
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
-dotenv.config();
+
+const googleClient = new OAuth2Client();
 // ==============================
 // EMAIL TRANSPORTER
 // ==============================
@@ -568,10 +570,11 @@ router.post('/google-login', async (req, res) => {
         cancel_at_expiry: user.cancel_at_expiry,
       },
     });
-  } catch (error) {
+    } catch (error) {
     console.error('GOOGLE LOGIN ERROR:', error);
-    return res.status(500).json({
-      message: 'Google login failed.',
+
+    return res.status(401).json({
+      message: 'Invalid or expired Google credential.',
     });
   }
 });
